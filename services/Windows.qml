@@ -50,6 +50,21 @@ Singleton {
     onTriggered: root.refresh()
   }
 
+  // Workspaces that end up on another screen's numbers get renumbered
+  Connections {
+    target: Hyprland
+    function onRawEvent(event: HyprlandEvent): void {
+      if (/^(createworkspace|moveworkspace|monitoradded|monitorremoved)/.test(event.name)) renumberDelay.restart();
+    }
+  }
+
+  Timer {
+    id: renumberDelay
+    interval: 300
+    running: true
+    onTriggered: root.renumberStrays()
+  }
+
   Process {
     id: clients
     command: ["hyprctl", "clients", "-j"]
@@ -117,6 +132,31 @@ Singleton {
     if (!Config.bar.workspacesPerScreen) return own;
     const shown = Hyprland.workspaces.values.filter(w => w.id > 0 && w.monitor?.name === here && workspaceLabel(w.id) === n).map(w => w.id);
     return shown.length === 0 || shown.includes(own) ? own : shown[0];
+  }
+
+  // A workspace outside its screen's block (one from before this setting, one
+  // moved to the other screen, or after a screen was added or removed) takes
+  // the same number in its own block: 2 on the second screen becomes 12. It
+  // still shows as 2 there, its windows stay put, and Super + 2 on the first
+  // screen no longer jumps to it. Skipped when that number is already in use.
+  function renumberStrays(): void {
+    if (!Config.bar.workspacesPerScreen || !Hyprland.usingLua) return;
+    const all = Hyprland.workspaces.values;
+    const taken = new Set(all.map(w => w.id));
+    let changed = false;
+    for (const w of all) {
+      const mon = w.monitor?.name ?? "";
+      if (w.id <= 0 || mon === "") continue;
+      const base = blockOf(mon);
+      if (w.id > base && w.id <= base + 10) continue;
+      const target = base + workspaceLabel(w.id);
+      if (taken.has(target)) continue;
+      Hyprland.dispatch("hl.dsp.workspace.change_id({ workspace = \"" + w.id + "\", id = " + target + " })");
+      taken.delete(w.id);
+      taken.add(target);
+      changed = true;
+    }
+    if (changed) Hyprland.refreshWorkspaces();
   }
 
   function goToWorkspace(n: int): void {
