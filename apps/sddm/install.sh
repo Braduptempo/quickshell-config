@@ -14,6 +14,7 @@
 #   - sets the theme in /etc/sddm.conf.d/zz-quickshell.conf (the last file
 #     there wins); a Current= in /etc/sddm.conf itself would still win, so
 #     that line is commented out (a copy is kept as /etc/sddm.conf.quickshell-bak)
+#   - turns off the on-screen keyboard another theme may have turned on there
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,11 +47,18 @@ ln -sfn "$sync_dir/theme.conf" "$theme_dir/theme.conf.user"
 
 # Turn it on
 install -d -m 755 /etc/sddm.conf.d
-printf '[Theme]\nCurrent=quickshell\n' > "$conf"
+# No on-screen keyboard: this theme has no place for it, and it pops up over
+# the card as soon as you type
+printf '[Theme]\nCurrent=quickshell\n\n[General]\nInputMethod=\n' > "$conf"
 chmod 644 "$conf"
-if [ -f /etc/sddm.conf ] && grep -qE '^\s*Current\s*=' /etc/sddm.conf; then
+# /etc/sddm.conf wins over sddm.conf.d: comment out its theme, and the
+# on-screen keyboard other themes turn on there (InputMethod=qtvirtualkeyboard,
+# or QT_IM_MODULE in GreeterEnvironment)
+keyboard='^\s*(InputMethod\s*=\s*\S|GreeterEnvironment\s*=.*QT_IM_MODULE)'
+if [ -f /etc/sddm.conf ] && grep -qE "^\s*Current\s*=|$keyboard" /etc/sddm.conf; then
   [ -f /etc/sddm.conf.quickshell-bak ] || cp -p /etc/sddm.conf /etc/sddm.conf.quickshell-bak
   sed -i -E 's/^(\s*Current\s*=)/# \1/' /etc/sddm.conf
+  sed -i -E "/$keyboard/s/^/# /" /etc/sddm.conf
 fi
 
 echo "Installed. The shell fills in your theme within a few seconds of its next change,"
