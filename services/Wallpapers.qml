@@ -109,8 +109,9 @@ Singleton {
     id: listProc
     command: ["sh", "-c",
       "command -v awww >/dev/null && echo tool:awww || { command -v swww >/dev/null && echo tool:swww; };" +
-      "find \"$1\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif'" +
-      " -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) | sort -f",
+      // Subfolders too (e.g. synced ones), skipping hidden ones like Syncthing's .stfolder/.stversions
+      "find \"$1\" -mindepth 1 -name '.*' -prune -o -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif'" +
+      " -o -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \\) -print | sort -f",
       "sh", root.folder]
     stdout: StdioCollector {
       onStreamFinished: {
