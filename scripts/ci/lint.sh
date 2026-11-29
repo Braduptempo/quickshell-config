@@ -38,11 +38,42 @@ while read -r first _ third fourth; do
 done < qmldir
 
 # --- 2. qmllint --------------------------------------------------------------
+# Quickshell.Hyprland has no types of its own, only re-exports of its parts
+# (_Ipc, _FocusGrab…), and its type file is an empty Module {}. Since Qt 6.12.1
+# qmllint calls such a module a failed import and skips the re-exports, so every
+# Hyprland type looks unknown. A copy of its qmldir with one placeholder type,
+# found before the installed one, brings them back.
+QML_SYSTEM="$(dirname "$QMLLINT")/../qml"
+[ -d "$QML_SYSTEM" ] || QML_SYSTEM=/usr/lib/qt6/qml
+lint_imports=()
+hypr="$QML_SYSTEM/Quickshell/Hyprland"
+if [ -f "$hypr/qmldir" ] && ! grep -qs 'Component' "$hypr"/*.qmltypes; then
+  shim="$(mktemp -d)"
+  trap 'rm -rf "$shim"' EXIT
+  mkdir -p "$shim/Quickshell/Hyprland"
+  grep -vE '^(prefer|linktarget|optional plugin|plugin|classname|typeinfo)' "$hypr/qmldir" > "$shim/Quickshell/Hyprland/qmldir"
+  echo "typeinfo lint-placeholder.qmltypes" >> "$shim/Quickshell/Hyprland/qmldir"
+  cat > "$shim/Quickshell/Hyprland/lint-placeholder.qmltypes" <<'TYPES'
+import QtQuick.tooling 1.2
+Module {
+    Component {
+        file: "lint-placeholder"
+        name: "QsLintPlaceholder"
+        accessSemantics: "reference"
+        prototype: "QObject"
+        exports: ["Quickshell.Hyprland/QsLintPlaceholder 0.0"]
+        exportMetaObjectRevisions: [0]
+    }
+}
+TYPES
+  lint_imports=(-I "$shim")
+fi
+
 # Tracked and new (untracked, not ignored) files, so a local run sees what CI will see
 echo "== qmllint"
 warnings=0
 while IFS= read -r file; do
-  out="$("$QMLLINT" "$file" 2>&1)"
+  out="$("$QMLLINT" "${lint_imports[@]}" "$file" 2>&1)"
   rc=$?
   if [ $rc -ne 0 ]; then
     fail "$file: qmllint exit code $rc (syntax error)"
