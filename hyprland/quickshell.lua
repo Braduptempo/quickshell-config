@@ -88,8 +88,8 @@ hl.bind("SUPER + ALT + SHIFT + H", hl.dsp.window.move({ monitor = "l" }))
 hl.bind("SUPER + ALT + SHIFT + L", hl.dsp.window.move({ monitor = "r" }))
 
 -- Workspaces per screen: Super + 1…0 goes to workspace 1…10 of the screen
--- you're on (the shell works out which; the left screen has 1–9, the next
--- 11–19…), Super + Shift + 1…0 moves the window there. They replace the
+-- you're on (the shell works out which; the left screen has 1–10, the next
+-- 11–20…), Super + Shift + 1…0 moves the window there. They replace the
 -- binds from modules/keybinds.lua; Settings → Bar & panels turns the
 -- per-screen numbering off.
 for i = 1, 10 do
