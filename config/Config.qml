@@ -19,6 +19,9 @@ Singleton {
     property real glass: 0.45
     property string fontFamily: "JetBrains Mono"
     property real fontScale: 1.0
+    // Video wallpapers play (live); off shows their still frame and doesn't
+    // load the player at all, to save battery
+    property bool videoLive: true
     // Video wallpapers stop on battery
     property bool videoPauseOnBattery: true
     // Panels and menus with text (the bar uses glass): 0.5 … 1
@@ -162,6 +165,9 @@ Singleton {
   component LockSettings: JsonObject {
     // Lock after this many minutes without input; 0 = never
     property int idleMinutes: 10
+    // Lock before the machine sleeps, however it goes to sleep (the lid,
+    // the power button, systemctl suspend)
+    property bool lockOnSleep: true
     // Show what's playing on the lock screen
     property bool showMedia: true
     // Show how many notifications came in
