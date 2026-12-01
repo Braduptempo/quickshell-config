@@ -216,10 +216,13 @@ Singleton {
       Quickshell.execDetached(args);
       return;
     }
-    // The still is made once, then shown under the video
+    // The still is made once, then shown under the video. ffmpeg writes it
+    // next to its place (a name of its own, as two of these can run at once)
+    // and it's moved there whole, so the wallpaper theme (WallpaperTheme)
+    // never reads a half-written picture.
     Quickshell.execDetached(["sh", "-c",
-      "p=\"$1\"; f=\"$2\"; shift 2; mkdir -p \"$(dirname \"$p\")\";" +
-      " [ -s \"$p\" ] || ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1 -q:v 2 \"$p\"; exec \"$@\"",
+      "p=\"$1\"; f=\"$2\"; shift 2; mkdir -p \"$(dirname \"$p\")\"; t=\"${p%.jpg}.$$.part.jpg\";" +
+      " [ -s \"$p\" ] || { ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1 -q:v 2 \"$t\" && mv -f \"$t\" \"$p\"; }; exec \"$@\"",
       "sh", posterFor(path), path].concat(args));
   }
 

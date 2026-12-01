@@ -10,30 +10,81 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../config"
 
 Singleton {
   id: root
 
-  readonly property string path: {
+  readonly property string file: {
     const map = Object.assign({}, Wallpapers.current, Wallpapers.videos);
-    const file = map[Config.displays.primary] ?? Object.values(map)[0] ?? "";
-    // A video: its still frame
-    return Wallpapers.isVideo(file) ? Wallpapers.posterFor(file) : file;
+    return map[Config.displays.primary] ?? Object.values(map)[0] ?? "";
   }
+  readonly property bool fromVideo: Wallpapers.isVideo(file)
+  // A video: its still frame
+  readonly property string path: fromVideo ? Wallpapers.posterFor(file) : file
   readonly property bool active: Config.appearance.theme === "Wallpaper"
   // The accent from the wallpaper, with any theme (Settings → Theme → Accent)
   readonly property bool accentWanted: Config.appearance.accent === "wallpaper"
   // Read the picture only when the theme or accent is in use, or being shown
   property bool wanted: active || accentWanted
 
+  // A video's still is made by ffmpeg right after the video is picked
+  // (Wallpapers.apply), while this already points at it. Reading it before
+  // it's there fails, and with the same path it's never read again, so the
+  // colours stayed those of the last wallpaper: wait until the still is
+  // there, and try again when a picture gives no colours.
+  // The picture the colours are read from: set only once it's there (a
+  // still image right away, a video's still once ffmpeg has made it)
+  property string readPath: ""
+  property int tries: 0
+
+  onPathChanged: checkPoster()
+  Component.onCompleted: checkPoster()
+
+  function checkPoster(): void {
+    tries = 0;
+    posterRetry.stop();
+    readPath = fromVideo ? "" : path;
+    if (fromVideo && path !== "") testPoster();
+  }
+
+  // The path goes in by hand: run from onPathChanged, a bound command could
+  // still hold the previous wallpaper's still, which is there, and pass
+  function testPoster(): void {
+    posterCheck.tested = path;
+    posterCheck.command = ["test", "-s", path];
+    posterCheck.running = true;
+  }
+
+  Process {
+    id: posterCheck
+    property string tested
+    onExited: code => {
+      if (tested !== root.path) return;  // the wallpaper changed meanwhile
+      if (code === 0) root.readPath = tested;
+      else if (++root.tries < 60) posterRetry.restart();
+    }
+  }
+  // Every half second, for at most half a minute
+  Timer { id: posterRetry; interval: 500; onTriggered: root.testPoster() }
+
   ColorQuantizer {
     id: quantizer
-    source: root.wanted && root.path !== "" ? "file://" + root.path : ""
+    source: root.wanted && root.readPath !== "" ? "file://" + root.readPath : ""
     // 2^4 = 16 colours from a small copy of the picture
     depth: 4
     rescaleSize: 96
-    onColorsChanged: root.build()
+    onColorsChanged: {
+      // Couldn't be read (not all there yet): read it again in a moment
+      if (colors.length === 0 && source !== "" && root.tries < 60) {
+        root.tries++;
+        root.readPath = "";
+        posterRetry.restart();
+        return;
+      }
+      root.build();
+    }
   }
 
   function clamp(v: real, lo: real, hi: real): real {
