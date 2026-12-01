@@ -1,5 +1,5 @@
 // Wallpapers.qml
-// The wallpapers in ~/Pictures/wallpapers: images and GIFs with awww (or
+// The wallpapers in ~/Pictures/wallpapers and its subfolders: images and GIFs with awww (or
 // swww), videos (mp4, webm, mkv, mov) played by the shell itself
 // (modules/wallpaper/VideoWallpaper.qml). Under a video awww shows a still
 // frame of it, so the lock screen and the wallpaper theme have a picture.
@@ -54,7 +54,14 @@ Singleton {
   }
   // A full-size still of a video, for awww under it
   function posterFor(path: string): string {
-    return thumbDir + "/posters/" + path.split("/").pop().replace(/\.[^.]+$/, "") + ".jpg";
+    return thumbDir + "/posters/" + cacheName(path) + ".jpg";
+  }
+  // The name a wallpaper's thumbnail and still go by: its place in the
+  // folder without the extension, subfolders joined with "__" (two files
+  // of one name in different subfolders get their own)
+  function cacheName(path: string): string {
+    const rel = path.startsWith(folder + "/") ? path.slice(folder.length + 1) : path.split("/").pop();
+    return rel.replace(/\.[^.]+$/, "").replace(/\//g, "__");
   }
   // output name -> path
   property var current: ({})
@@ -124,7 +131,7 @@ Singleton {
           return {
             path,
             name: file.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
-            thumb: root.thumbDir + "/" + file.replace(/\.[^.]+$/, "") + ".jpg",
+            thumb: root.thumbDir + "/" + root.cacheName(path) + ".jpg",
             video: root.isVideo(path)
           };
         });
@@ -140,14 +147,14 @@ Singleton {
     id: thumbProc
     command: ["sh", "-c",
       "mkdir -p \"$1\"; shift;" +
-      "for f in \"$@\"; do t=\"$THUMBS/$(basename \"${f%.*}\").jpg\"; [ -s \"$t\" ] && continue;" +
+      "while [ $# -ge 2 ]; do f=\"$1\"; t=\"$2\"; shift 2; [ -s \"$t\" ] && continue;" +
       " case \"$f\" in" +
       // Videos: a frame a second in, with ffmpeg
       "  *.mp4|*.MP4|*.webm|*.mkv|*.mov) command -v ffmpeg >/dev/null && ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1" +
       "   -vf 'scale=384:216:force_original_aspect_ratio=increase,crop=384:216' -q:v 4 \"$t\" && echo made ;;" +
       "  *) command -v magick >/dev/null && magick \"$f[0]\" -thumbnail 384x216^ -gravity center -extent 384x216 -quality 85 \"$t\" 2>/dev/null && echo made ;;" +
       " esac; done",
-      "sh", root.thumbDir].concat(root.items.map(i => i.path))
+      "sh", root.thumbDir].concat(root.items.reduce((a, i) => a.concat([i.path, i.thumb]), []))
     environment: ({ THUMBS: root.thumbDir })
     stdout: SplitParser {
       onRead: root.thumbsMade++
