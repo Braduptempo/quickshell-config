@@ -165,6 +165,9 @@ Singleton {
   component LockSettings: JsonObject {
     // Lock after this many minutes without input; 0 = never
     property int idleMinutes: 10
+    // Lock before the machine sleeps, however it goes to sleep (the lid,
+    // the power button, systemctl suspend)
+    property bool lockOnSleep: true
     // Show what's playing on the lock screen
     property bool showMedia: true
     // Show how many notifications came in
