@@ -241,6 +241,17 @@ ColumnLayout {
       checked: !Sound.isMicMuted
       onToggled: Sound.toggleMicMute()
     }
+
+    // Only with a video wallpaper: off keeps its still frame (saves battery)
+    Tile {
+      Layout.fillWidth: true
+      visible: Wallpapers.hasVideo
+      icon: Wallpapers.live ? "play" : "image"
+      label: "Live wallpaper"
+      status: !Wallpapers.live ? "Still" : Wallpapers.videoPausedForBattery ? "Paused on battery" : "Playing"
+      checked: Wallpapers.live
+      onToggled: Wallpapers.toggleLive()
+    }
   }
 
   // --- Sliders ---------------------------------------------------------------

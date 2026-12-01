@@ -9,12 +9,14 @@ import "../../services"
 
 SettingsPage {
   title: "Wallpaper"
-  description: "Images from ~/Pictures/wallpapers, set with " + Wallpapers.tool + ". Videos aren't supported."
+  description: "Images and videos from ~/Pictures/wallpapers: images set with " + Wallpapers.tool + ", videos played by the shell."
   resetAction: () => {
     Wallpapers.fit = "crop";
     Wallpapers.transition = "fade";
     Wallpapers.output = "";
     Wallpapers.rotate = false;
+    Config.appearance.videoLive = true;
+    Config.appearance.videoPauseOnBattery = true;
   }
 
   Rectangle {
@@ -25,8 +27,10 @@ SettingsPage {
     clip: true
 
     Image {
+      // A video: its still frame
+      readonly property string path: Wallpapers.isVideo(Wallpapers.currentPath) ? Wallpapers.posterFor(Wallpapers.currentPath) : Wallpapers.currentPath
       anchors.fill: parent
-      source: Wallpapers.currentPath !== "" ? "file://" + Wallpapers.currentPath : ""
+      source: path !== "" ? "file://" + path : ""
       sourceSize.width: 1280
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
@@ -90,8 +94,19 @@ SettingsPage {
   }
 
   SettingRow {
+    title: "Live wallpaper"
+    subtitle: "Video wallpapers (mp4, webm, mkv) play muted. Off keeps the video's still frame and doesn't play it at all, which saves battery. Also a tile in quick settings."
+    Toggle {
+      checked: Config.appearance.videoLive
+      accessibleName: "Live wallpaper"
+      onToggled: value => Config.appearance.videoLive = value
+    }
+  }
+
+  SettingRow {
+    visible: Config.appearance.videoLive
     title: "Videos pause on battery"
-    subtitle: "Video wallpapers (mp4, webm, mkv) play muted and pause behind fullscreen windows and the lock screen; on battery they can pause too."
+    subtitle: "They pause behind fullscreen windows and the lock screen; on battery they can pause too."
     Toggle {
       checked: Config.appearance.videoPauseOnBattery
       accessibleName: "Videos pause on battery"

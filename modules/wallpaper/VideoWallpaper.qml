@@ -3,9 +3,11 @@
 // window per screen that has a video in Wallpapers.videos, under all other
 // windows, muted and looping. It pauses when nobody can see it: a fullscreen
 // window on that screen, the lock screen, and (Settings → Wallpaper) on
-// battery. Clicks go straight through to the desktop. The player itself is
-// VideoPlayer.qml, loaded only when needed (so a missing qt6-multimedia only
-// costs the video wallpapers).
+// battery. With Live wallpaper off (Settings → Wallpaper, or the tile in
+// quick settings) there's no window and no player at all: only the video's
+// still frame (awww) shows. Clicks go straight through to the desktop. The
+// player itself is VideoPlayer.qml, loaded only when needed (so a missing
+// qt6-multimedia only costs the video wallpapers).
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -14,7 +16,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../config"
 import "../../services"
-import "../../widgets/battery"
 
 Variants {
   model: Quickshell.screens
@@ -23,10 +24,11 @@ Variants {
     id: window
 
     required property ShellScreen modelData
-    readonly property string file: Wallpapers.videoFor(modelData.name)
+    // Empty while Live wallpaper is off: no window, no player
+    readonly property string file: Config.appearance.videoLive ? Wallpapers.videoFor(modelData.name) : ""
     readonly property bool hidden: Lock.locked
       || (Hyprland.monitorFor(modelData)?.activeWorkspace?.hasFullscreen ?? false)
-      || (Config.appearance.videoPauseOnBattery && Battery.hasBattery && !Battery.charging)
+      || Wallpapers.videoPausedForBattery
 
     screen: modelData
     visible: file !== ""

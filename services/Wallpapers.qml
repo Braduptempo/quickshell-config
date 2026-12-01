@@ -1,5 +1,5 @@
 // Wallpapers.qml
-// The wallpapers in ~/Pictures/wallpapers: images and GIFs with awww (or
+// The wallpapers in ~/Pictures/wallpapers and its subfolders: images and GIFs with awww (or
 // swww), videos (mp4, webm, mkv, mov) played by the shell itself
 // (modules/wallpaper/VideoWallpaper.qml). Under a video awww shows a still
 // frame of it, so the lock screen and the wallpaper theme have a picture.
@@ -14,6 +14,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
+import "../config"
 
 Singleton {
   id: root
@@ -54,7 +56,14 @@ Singleton {
   }
   // A full-size still of a video, for awww under it
   function posterFor(path: string): string {
-    return thumbDir + "/posters/" + path.split("/").pop().replace(/\.[^.]+$/, "") + ".jpg";
+    return thumbDir + "/posters/" + cacheName(path) + ".jpg";
+  }
+  // The name a wallpaper's thumbnail and still go by: its place in the
+  // folder without the extension, subfolders joined with "__" (two files
+  // of one name in different subfolders get their own)
+  function cacheName(path: string): string {
+    const rel = path.startsWith(folder + "/") ? path.slice(folder.length + 1) : path.split("/").pop();
+    return rel.replace(/\.[^.]+$/, "").replace(/\//g, "__");
   }
   // output name -> path
   property var current: ({})
@@ -124,7 +133,7 @@ Singleton {
           return {
             path,
             name: file.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
-            thumb: root.thumbDir + "/" + file.replace(/\.[^.]+$/, "") + ".jpg",
+            thumb: root.thumbDir + "/" + root.cacheName(path) + ".jpg",
             video: root.isVideo(path)
           };
         });
@@ -140,14 +149,14 @@ Singleton {
     id: thumbProc
     command: ["sh", "-c",
       "mkdir -p \"$1\"; shift;" +
-      "for f in \"$@\"; do t=\"$THUMBS/$(basename \"${f%.*}\").jpg\"; [ -s \"$t\" ] && continue;" +
+      "while [ $# -ge 2 ]; do f=\"$1\"; t=\"$2\"; shift 2; [ -s \"$t\" ] && continue;" +
       " case \"$f\" in" +
       // Videos: a frame a second in, with ffmpeg
       "  *.mp4|*.MP4|*.webm|*.mkv|*.mov) command -v ffmpeg >/dev/null && ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1" +
       "   -vf 'scale=384:216:force_original_aspect_ratio=increase,crop=384:216' -q:v 4 \"$t\" && echo made ;;" +
       "  *) command -v magick >/dev/null && magick \"$f[0]\" -thumbnail 384x216^ -gravity center -extent 384x216 -quality 85 \"$t\" 2>/dev/null && echo made ;;" +
       " esac; done",
-      "sh", root.thumbDir].concat(root.items.map(i => i.path))
+      "sh", root.thumbDir].concat(root.items.reduce((a, i) => a.concat([i.path, i.thumb]), []))
     environment: ({ THUMBS: root.thumbDir })
     stdout: SplitParser {
       onRead: root.thumbsMade++
@@ -172,6 +181,17 @@ Singleton {
   // Videos per screen: while browsing, the one being tried
   property var previewVideos: null
   readonly property var videos: previewVideos ?? saved.videos
+
+  // A video wallpaper on any screen (the Live wallpaper tile only shows then)
+  readonly property bool hasVideo: Object.keys(videos).length > 0
+  // Live wallpaper (Settings → Wallpaper, quick settings): off shows the
+  // videos' still frames and loads no player
+  readonly property bool live: Config.appearance.videoLive
+  function toggleLive(): void {
+    Config.appearance.videoLive = !Config.appearance.videoLive;
+  }
+  // Paused because the laptop runs on battery (Settings → Wallpaper)
+  readonly property bool videoPausedForBattery: Config.appearance.videoPauseOnBattery && UPower.onBattery
 
   function videoFor(output: string): string {
     return videos[output] ?? "";
@@ -216,10 +236,13 @@ Singleton {
       Quickshell.execDetached(args);
       return;
     }
-    // The still is made once, then shown under the video
+    // The still is made once, then shown under the video. ffmpeg writes it
+    // next to its place (a name of its own, as two of these can run at once)
+    // and it's moved there whole, so the wallpaper theme (WallpaperTheme)
+    // never reads a half-written picture.
     Quickshell.execDetached(["sh", "-c",
-      "p=\"$1\"; f=\"$2\"; shift 2; mkdir -p \"$(dirname \"$p\")\";" +
-      " [ -s \"$p\" ] || ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1 -q:v 2 \"$p\"; exec \"$@\"",
+      "p=\"$1\"; f=\"$2\"; shift 2; mkdir -p \"$(dirname \"$p\")\"; t=\"${p%.jpg}.$$.part.jpg\";" +
+      " [ -s \"$p\" ] || { ffmpeg -loglevel error -y -ss 1 -i \"$f\" -frames:v 1 -q:v 2 \"$t\" && mv -f \"$t\" \"$p\"; }; exec \"$@\"",
       "sh", posterFor(path), path].concat(args));
   }
 

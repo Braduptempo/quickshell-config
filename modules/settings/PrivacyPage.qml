@@ -12,6 +12,17 @@ SettingsPage {
   resetAction: () => {
     Config.lock.showMedia = true;
     Config.lock.showNotifications = true;
+    Config.lock.lockOnSleep = true;
+  }
+
+  SettingRow {
+    title: "Lock before sleep"
+    subtitle: "Closing the lid, the power button or any other suspend locks the screen first, so it wakes up locked."
+    Toggle {
+      checked: Config.lock.lockOnSleep
+      accessibleName: "Lock before sleep"
+      onToggled: value => Config.lock.lockOnSleep = value
+    }
   }
 
   SettingRow {

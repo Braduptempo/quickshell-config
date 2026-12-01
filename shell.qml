@@ -221,6 +221,10 @@ Scope {
     function set(file: string): void {
       Wallpapers.set(file);
     }
+    // Live wallpaper on or off (a video's still frame saves battery)
+    function live(): void {
+      Wallpapers.toggleLive();
+    }
   }
 
   // Print: screenshot and recording toolbar

@@ -2,6 +2,7 @@
 // The lock screen's state. modules/lock/LockScreen.qml draws it.
 //   Lock.lock()       lock now (Super + L, `qs ipc call lock lock`)
 //   Lock.suspend()    lock, then suspend
+// Also locks before every sleep (the lid too) when Config.lock.lockOnSleep is on.
 // Locks by itself after Config.lock.idleMinutes without input; caffeine
 // (an idle inhibitor) keeps it unlocked.
 //
@@ -61,6 +62,50 @@ Singleton {
     id: suspendDelay
     interval: 600
     onTriggered: Quickshell.execDetached(["systemctl", "suspend"])
+  }
+
+  // --- Lock before sleep (Config.lock.lockOnSleep) ------------------------------
+  // Closing the lid makes logind suspend straight away, without asking the
+  // shell, so the desktop showed unlocked on waking. Instead the shell holds a
+  // "delay" inhibitor: logind then announces the sleep (PrepareForSleep) and
+  // waits, at most 5 s (InhibitDelayMaxSec), until it's let go. The shell
+  // locks, gives the lock surface a moment to show, and lets go; after waking
+  // it takes a new one for next time.
+  property bool holdSleep: true
+
+  Process {
+    id: sleepInhibitor
+    running: Config.lock.lockOnSleep && root.holdSleep
+    command: ["systemd-inhibit", "--what=sleep", "--mode=delay", "--who=Quickshell",
+              "--why=Locking the screen before sleep", "sleep", "infinity"]
+  }
+
+  Process {
+    id: sleepWatcher
+    running: Config.lock.lockOnSleep
+    command: ["dbus-monitor", "--system",
+              "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'"]
+    stdout: SplitParser {
+      // The signal's argument comes on its own line: "   boolean true"
+      onRead: line => {
+        const m = line.match(/^\s*boolean (true|false)/);
+        if (!m) return;
+        if (m[1] === "true") {
+          root.lock();
+          sleepRelease.restart();
+        } else {
+          sleepRelease.stop();
+          root.holdSleep = true;
+        }
+      }
+    }
+  }
+
+  // The same moment as Lock.suspend() gives the surface
+  Timer {
+    id: sleepRelease
+    interval: 600
+    onTriggered: root.holdSleep = false
   }
 
   function showPreview(): void {
