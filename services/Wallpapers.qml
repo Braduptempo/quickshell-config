@@ -14,6 +14,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
+import "../config"
 
 Singleton {
   id: root
@@ -179,6 +181,17 @@ Singleton {
   // Videos per screen: while browsing, the one being tried
   property var previewVideos: null
   readonly property var videos: previewVideos ?? saved.videos
+
+  // A video wallpaper on any screen (the Live wallpaper tile only shows then)
+  readonly property bool hasVideo: Object.keys(videos).length > 0
+  // Live wallpaper (Settings → Wallpaper, quick settings): off shows the
+  // videos' still frames and loads no player
+  readonly property bool live: Config.appearance.videoLive
+  function toggleLive(): void {
+    Config.appearance.videoLive = !Config.appearance.videoLive;
+  }
+  // Paused because the laptop runs on battery (Settings → Wallpaper)
+  readonly property bool videoPausedForBattery: Config.appearance.videoPauseOnBattery && UPower.onBattery
 
   function videoFor(output: string): string {
     return videos[output] ?? "";
