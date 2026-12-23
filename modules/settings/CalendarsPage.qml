@@ -1,5 +1,6 @@
 // CalendarsPage.qml
-// Calendars by ICS link, how often they sync, and the first day of the week.
+// The agenda app, calendars by ICS link, how often they sync, and the first
+// day of the week.
 // Their events show in the clock panel (services/Calendar.qml).
 pragma ComponentBehavior: Bound
 
@@ -53,9 +54,36 @@ SettingsPage {
       }
 
       Label {
-        visible: Config.calendar.sources.length === 0
+        visible: Config.calendar.sources.length === 0 && !Calendar.agendaFound
         text: "None yet. Add one below."
         kind: "muted"
+      }
+
+      // The agenda app, once it has written its file
+      RowLayout {
+        visible: Calendar.agendaFound
+        Layout.fillWidth: true
+        implicitHeight: 46
+        spacing: 10
+
+        Rectangle { implicitWidth: 12; implicitHeight: 12; radius: Theme.r(6); color: Theme.accent }
+        ColumnLayout {
+          Layout.fillWidth: true
+          spacing: 1
+          Label { text: "Agenda app"; font.weight: Font.Bold; elide: Text.ElideRight; Layout.fillWidth: true }
+          Label {
+            text: Calendar.agendaError !== "" ? Calendar.agendaError : Calendar.agendaEvents.length + " events, " + Calendar.agendaTasks.length + " tasks · updates by itself"
+            color: Calendar.agendaError !== "" ? Theme.error : Theme.subtext
+            font.pixelSize: Theme.font.label
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+          }
+        }
+        Toggle {
+          checked: Config.calendar.agendaApp
+          accessibleName: "Show the agenda app"
+          onToggled: value => Config.calendar.agendaApp = value
+        }
       }
 
       Repeater {

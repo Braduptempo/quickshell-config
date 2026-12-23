@@ -109,7 +109,7 @@ No Print key? Super + Shift + R opens the same toolbar.
 
 **Panels from the bar.**
 - *Quick settings:* Wi-Fi, Ethernet, Bluetooth, do not disturb, night light, caffeine, microphone, volume per app and per device, system stats, and the charge of every battery. Without a Bluetooth adapter it says why (service off, blocked, no hardware) and can fix the usual causes.
-- *Clock panel:* four tabs. Overview (today's events, the weather and the latest notifications), Calendar (month, the chosen day, and your own events with New event), Weather (the next 24 hours and 7 days with rain, wind, UV and the sun) and Notifications. The weather can show next to the clock too.
+- *Clock panel:* four tabs. Overview (today's events, the weather and the latest notifications), Calendar (month, the chosen day, and your own events with New event; with the [agenda app](https://github.com/Braduptempo/agenda-app) its events and tasks too, and a click opens it), Weather (the next 24 hours and 7 days with rain, wind, UV and the sun) and Notifications. The weather can show next to the clock too.
 - *Media menu:* cover, controls, seeking, the player's volume, and every player with its own play/pause.
 - *Extras menu:* updates and drives.
 
@@ -141,7 +141,7 @@ Settings (Super + ,) changes everything right away and saves it in `settings.jso
 | Sound | Maximum volume, feedback click, following new devices |
 | Network & Bluetooth | Saved networks, VPNs, paired devices |
 | Notifications | Do not disturb, quiet hours, muted apps |
-| Calendars, Weather | ICS calendars (Google, Outlook, Nextcloud…), your place for the weather |
+| Calendars, Weather | The agenda app on or off, ICS calendars (Google, Outlook, Nextcloud…), your place for the weather |
 | Displays | Resolution, refresh rate, scale, position, primary screen |
 | Night light | Strength, and a schedule (sunset or fixed times) |
 | Keyboard & mouse | Layouts, repeat rate, pointer speed, touchpad |

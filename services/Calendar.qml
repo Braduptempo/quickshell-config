@@ -11,6 +11,11 @@
 // local-events.json, in the "This computer" calendar:
 //   Calendar.addLocal({ title, start, end, allDay, location })
 //   Calendar.removeLocal(id)
+// The agenda app (github.com/Braduptempo/agenda-app) keeps agenda.json up to
+// date with its events (iCloud, feeds, study blocks) and open tasks. When that
+// file is there and Config.calendar.agendaApp is on, they show here too:
+//   Calendar.tasksOn(day)    tasks due that day; today's include the late ones
+//   Calendar.openAgenda()    brings the app's window up, or starts it
 // Times with a TZID are taken as local time.
 pragma Singleton
 
@@ -26,6 +31,15 @@ Singleton {
   // The downloaded ones and your own together, sorted
   property var events: []
   property var remote: []
+  // From the agenda app; tasks are [{ id, title, list, priority, due }], the
+  // most urgent first, due at midnight in ms or null
+  property var agendaEvents: []
+  property var agendaTasks: []
+  // The app has written its file, whether it's shown or not
+  property bool agendaFound: false
+  // Why the file can't be shown, or ""
+  property string agendaError: ""
+  readonly property bool agendaShown: agendaFound && Config.calendar.agendaApp
   // "2026-11-20" -> number of events, for the month dots
   property var days: ({})
   property bool syncing: false
@@ -47,6 +61,14 @@ Singleton {
     const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const to = from + 86400000;
     return events.filter(e => e.start < to && e.end > from);
+  }
+
+  function tasksOn(d: date): var {
+    if (!agendaShown) return [];
+    const today = key(d) === key(Time.date);
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const to = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    return agendaTasks.filter(t => t.due !== null && t.due < to && (today || t.due >= from));
   }
 
   readonly property var next: {
@@ -130,7 +152,7 @@ Singleton {
       id: e.id, title: e.title, start: e.start, end: e.end, allDay: e.allDay === true,
       location: e.location ?? "", color: Theme.accent, calendar: "This computer", local: true
     }));
-    const list = remote.concat(local).sort((a, b) => a.start - b.start);
+    const list = remote.concat(local, agendaShown ? agendaEvents : []).sort((a, b) => a.start - b.start);
     const map = {};
     for (const e of list) {
       // Mark every day the event touches (a few days at most)
@@ -168,6 +190,50 @@ Singleton {
       id: localFile
       property var list: []
     }
+  }
+
+  // --- The agenda app --------------------------------------------------------------------
+  onAgendaShownChanged: rebuild()
+
+  function openAgenda(): void {
+    const entry = DesktopEntries.applications.values.find(a => a.id === "agenda-app");
+    // A second start only brings the running window up
+    if (entry) entry.execute();
+    else Quickshell.execDetached(["agenda-app"]);
+  }
+
+  function readAgenda(text: string): void {
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      agendaError = "Couldn't read the agenda app's file";
+    }
+    if (data !== null) {
+      const known = data.version === 1;
+      agendaError = known ? "" : "The agenda app is newer than this shell";
+      agendaEvents = known ? (data.events ?? []).map(e => Object.assign({ agenda: true }, e)) : [];
+      agendaTasks = known ? (data.tasks ?? []) : [];
+    }
+    agendaFound = true;
+    rebuild();
+  }
+
+  FileView {
+    id: agendaFile
+    path: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/agenda/agenda.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.readAgenda(text())
+  }
+
+  // A file that isn't there yet can't be watched: look again now and then
+  Timer {
+    running: !root.agendaFound
+    interval: 30000
+    repeat: true
+    onTriggered: agendaFile.reload()
   }
 
   // --- Reading ICS -------------------------------------------------------------------------
