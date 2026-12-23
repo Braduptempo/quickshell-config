@@ -1,6 +1,7 @@
 // CalendarTab.qml
 // The month, and the chosen day: its weather (today) and events. "New event"
 // adds one to the "This computer" calendar; those can be deleted here too.
+// Events and tasks from the agenda app open that app.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -17,6 +18,7 @@ RowLayout {
 
   property bool adding: false
   property string formError: ""
+  readonly property bool noCalendars: Config.calendar.sources.length === 0 && !Calendar.agendaShown
 
   // "14:30", "14.30" or "9" -> minutes after midnight; -1 when it isn't a time
   function minutes(text: string): int {
@@ -78,6 +80,7 @@ RowLayout {
   }
 
   ColumnLayout {
+    id: dayColumn
     Layout.fillWidth: true
     Layout.alignment: Qt.AlignTop
     spacing: 10
@@ -131,6 +134,7 @@ RowLayout {
     }
 
     readonly property var dayEvents: Calendar.eventsOn(month.selected)
+    readonly property var dayTasks: Calendar.tasksOn(month.selected)
 
     // That day's events
     Repeater {
@@ -142,7 +146,22 @@ RowLayout {
         Layout.fillWidth: true
         implicitHeight: eventColumn.implicitHeight + 18
         radius: Theme.radiusCard
-        color: Theme.item
+        color: eventMouse.containsMouse ? Theme.hover(Theme.item) : Theme.item
+
+        // The agenda app's own events: a click opens it
+        MouseArea {
+          id: eventMouse
+          anchors.fill: parent
+          enabled: eventRow.modelData.agenda === true
+          hoverEnabled: enabled
+          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          Accessible.role: enabled ? Accessible.Button : Accessible.StaticText
+          Accessible.name: eventRow.modelData.title
+          onClicked: {
+            Panels.closeClockPanel();
+            Calendar.openAgenda();
+          }
+        }
 
         Rectangle { x: 8; y: 9; width: 4; height: parent.height - 18; radius: Theme.r(2); color: eventRow.modelData.color }
 
@@ -179,8 +198,30 @@ RowLayout {
       }
     }
 
+    // That day's tasks
+    Rectangle {
+      visible: parent.dayTasks.length > 0
+      Layout.fillWidth: true
+      implicitHeight: taskColumn.implicitHeight + 22
+      radius: Theme.radiusCard
+      color: Theme.item
+
+      ColumnLayout {
+        id: taskColumn
+        x: 14
+        y: 11
+        width: parent.width - 28
+        spacing: 6
+        Label { text: "Tasks"; kind: "label" }
+        Repeater {
+          model: dayColumn.dayTasks
+          TaskLine { Layout.fillWidth: true }
+        }
+      }
+    }
+
     Card {
-      visible: parent.dayEvents.length === 0
+      visible: parent.dayEvents.length === 0 && parent.dayTasks.length === 0
       Layout.fillWidth: true
       implicitHeight: noEvents.implicitHeight + 32
 
@@ -202,14 +243,14 @@ RowLayout {
           Layout.fillWidth: true
         }
         Label {
-          text: Config.calendar.sources.length === 0 ? "Make one with New event, or add a calendar in Settings → Calendars." : "Nothing on this day."
+          text: root.noCalendars ? "Make one with New event, or add a calendar in Settings → Calendars." : "Nothing on this day."
           kind: "muted"
           wrapMode: Text.WordWrap
           horizontalAlignment: Text.AlignHCenter
           Layout.fillWidth: true
         }
         Button {
-          visible: Config.calendar.sources.length === 0
+          visible: root.noCalendars
           Layout.alignment: Qt.AlignHCenter
           text: "Add a calendar"
           variant: "ghost"

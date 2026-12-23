@@ -101,6 +101,8 @@ Singleton {
     property int refreshMinutes: 15
     // "monday" or "sunday"
     property string weekStart: "monday"
+    // Show the events and tasks of the agenda app, when it's installed
+    property bool agendaApp: true
   }
 
   component WeatherSettings: JsonObject {

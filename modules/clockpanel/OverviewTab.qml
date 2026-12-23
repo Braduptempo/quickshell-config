@@ -15,6 +15,7 @@ GridLayout {
 
   readonly property var todayEvents: Calendar.eventsOn(Time.date).filter(e => e.allDay || e.end > Time.date.getTime())
   readonly property var later: Calendar.next
+  readonly property var todayTasks: Calendar.tasksOn(Time.date)
 
   columns: 3
   columnSpacing: 10
@@ -120,6 +121,18 @@ GridLayout {
     Label {
       visible: root.todayEvents.length > 4
       text: "+" + (root.todayEvents.length - 4) + " more"
+      kind: "muted"
+      font.pixelSize: Theme.font.label
+    }
+
+    // Tasks from the agenda app, due today or late
+    Repeater {
+      model: root.todayTasks.slice(0, 3)
+      TaskLine { Layout.fillWidth: true }
+    }
+    Label {
+      visible: root.todayTasks.length > 3
+      text: "+" + (root.todayTasks.length - 3) + " more tasks"
       kind: "muted"
       font.pixelSize: Theme.font.label
     }
